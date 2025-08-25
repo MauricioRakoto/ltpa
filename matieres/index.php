@@ -1,0 +1,184 @@
+<?php 
+    // Inclusion du fichier de connexion à la base de données
+    require "../back/database.php";
+
+    // Démarrage de la session
+    session_start();
+
+    // Vérifie si le responsable est connecté
+    if (!isset($_SESSION['responsable_id'])) {
+        header("Location: signin.php");
+        exit();
+    }
+
+    if ($_SESSION['compte'] !== "Surveillant") {
+        header("Location: ../home" . ".php");
+    }
+    
+    // Récupération des matières 
+    $sql = "SELECT matiere_id, nom_matiere, coefficient FROM matieres";
+    $stmt_matieres = $pdo->query($sql);
+    $matieres = $stmt_matieres->fetchAll();
+
+    // Récupérer un compte
+    $sql_compte = "SELECT image FROM responsable WHERE responsable_id = ?";
+    $stmt_compte = $pdo->prepare($sql_compte);
+    $stmt_compte->execute([$_SESSION['responsable_id']]);
+    $comptes = $stmt_compte->fetchAll();
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<?php require '../includes/head.php' ?>
+<body>
+
+<div id="modalMessage" class="modal" style="display:none;">
+    <div class="modal-content" style="
+      background: white;
+      width: 400px;
+      margin: 100px auto;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      text-align: center;">
+        <span id="closeModal" style="float:right;cursor:pointer;font-size:18px;">&times;</span>
+        <h2 id="modalTitle"></h2>
+        <p id="modalText"></p>
+    </div>
+</div>
+
+
+    <!-- Barre de navigation principale -->
+    <?php require '../includes/navbar.php' ?>
+
+    <!-- Conteneur principal avec barre latérale et contenu principal -->
+    <div class="container-xxl position-relative d-flex p-0" style="margin-top: 100px;">
+        
+        <!-- Barre latérale de navigation -->
+        <div class="sidebar" style="width: 200px; padding: 0 20px; ">
+            <nav class="navbar bg-light">
+                <div class="navbar-nav w-100" style="margin-top: 25px">
+                    <ul>
+                        <li><a href="../home.php" class="nav-link">Accueil</a></li>
+                        <li><a href="../classes/" class="nav-link">Classes</a></li>
+                        <li><a href="../inscription.php" class="nav-link">Inscription</a></li>
+                        <li><a href="../matieres/" class="nav-link active">Matières</a></li>
+                        <li><a href="#" class="nav-link">Bulletins</a></li>
+                    </ul>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Colonne de droite contenant le contenu dynamique -->
+        <div class="col-right">
+            <!-- Barre supérieure avec bouton "Nouveau" et formulaire de recherche -->
+            <div class="tp">
+                <div class="add" style="display: flex; gap: 20px">
+                    <a href="./add.php" class="btn-add">Nouveau</a>
+                    <a class="btn-add" href="./actionsmatieres.php">Actions</a>
+                </div>
+                <div class="search">
+                    <form action="">
+                        <input type="text" placeholder="Rechercher">
+                        <button type="submit">Rechercher</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Corps principal affichant la liste des classes -->
+            <div class="bd">
+                <div class="carousel-item" style="display: block;">
+                    <div class="d-block w-100">
+                        <div class="items">
+                            <!-- Vérifie si des classes existent -->
+                            <?php if (count($matieres) > 0):  ?>
+                                <!-- Boucle sur les classes et les affiche sous forme de cartes -->
+                                <?php  foreach ( $matieres as $matiere ): ?>
+                                    <a href="#">
+                                        <div class="card">
+                                            <div class="card-body">
+                                                <div class="card-title">
+                                                    <h3><?= $matiere['nom_matiere'] ?></h3>
+                    
+                                                    <h4>Coefficients: <?= $matiere['coefficient'] ?></h4> <!-- Valeur statique ici, à adapter dynamiquement si nécessaire -->
+                            
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </a>
+                                <?php  endforeach; ?>
+                            <?php else: ?>
+                                <!-- Message si aucune classe trouvée -->
+                                <h5>Aucun matière trouvé</h5>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Inclusion du fichier JavaScript principal -->
+    <script src="../assets/js/main.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // Fonction pour récupérer les paramètres GET
+            function getParam(name) {
+                const urlParams = new URLSearchParams(window.location.search);
+                return urlParams.get(name);
+            }
+
+            const status = getParam("msg");
+            const message = getParam("text");
+
+            if (status && message) {
+                openModal(message, status);
+            }
+
+            function openModal(message, status) {
+                let modal = document.getElementById("modalMessage");
+                let title = document.getElementById("modalTitle");
+                let text = document.getElementById("modalText");
+
+                if (status === "success") {
+                    title.innerText = "✅ Succès";
+                    title.style.color = "green";
+                } else {
+                    title.innerText = "❌ Erreur";
+                    title.style.color = "red";
+                }
+
+                text.innerText = message;
+                modal.style.display = "block";
+
+                // Fermer quand on clique sur X
+                document.getElementById("closeModal").onclick = function() {
+                    modal.style.display = "none";
+                    clearUrl();
+                };
+
+                // Fermer quand on clique en dehors
+                window.onclick = function(event) {
+                    if (event.target === modal) {
+                        modal.style.display = "none";
+                        clearUrl();
+                    }
+                };
+
+                // Fermer quand on clique sur un lien ou bouton
+                document.querySelectorAll("a, button, input").forEach(el => {
+                    el.addEventListener("click", () => {
+                        modal.style.display = "none";
+                        clearUrl();
+                    });
+                });
+            }
+
+            // Supprime ?msg=...&text=... de l’URL après affichage
+            function clearUrl() {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        });
+    </script>
+</body>
+</html>
